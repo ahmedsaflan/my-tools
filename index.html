@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SENSORY PRO TOOLKIT</title>
+    <style>
+        body { background: #000; color: #fff; font-family: sans-serif; text-align: center; padding: 20px; }
+        .card { background: #111; border: 1px solid #333; border-radius: 15px; padding: 20px; margin-bottom: 15px; }
+        h2 { color: #0f0; margin-top: 0; }
+        #angle-display { font-size: 50px; font-weight: bold; margin: 10px 0; }
+        button { background: #fff; color: #000; border: none; padding: 15px; width: 100%; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; }
+        .status { font-size: 10px; color: #555; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+    <h1>Sensory Toolkit</h1>
+
+    <div class="card">
+        <h2>📏 Sonic Level</h2>
+        <div id="angle-display">--°</div>
+        <button onclick="startLevel()">Activate Level</button>
+        <div id="hw-log" class="status">Hardware: Waiting...</div>
+    </div>
+
+    <div class="card">
+        <h2>💆 Hand Massage</h2>
+        <p>Pro-Vibration Mode</p>
+        <button onclick="toggleVibrate()">Start/Stop Massage</button>
+    </div>
+
+    <div class="card">
+        <h2>🔊 Speaker Clean</h2>
+        <p>Eject Dust & Water</p>
+        <button onclick="speakerClean()">Deep Clean Now</button>
+    </div>
+
+    <script>
+        let aCtx, osc, gain, vibrating = false;
+
+        function initAudio() {
+            if (!aCtx) {
+                aCtx = new (window.AudioContext || window.webkitAudioContext)();
+                osc = aCtx.createOscillator();
+                gain = aCtx.createGain();
+                osc.connect(gain); gain.connect(aCtx.destination);
+                osc.start(); gain.gain.value = 0;
+            }
+        }
+
+        // --- LEVEL SENSOR ---
+        async function startLevel() {
+            initAudio();
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                const res = await DeviceOrientationEvent.requestPermission();
+                if (res !== 'granted') return alert("Permission Denied");
+            }
+            window.addEventListener('deviceorientation', (e) => {
+                if (e.beta === null) return;
+                document.getElementById('hw-log').innerText = "Hardware: CONNECTED";
+                let tilt = Math.sqrt(e.beta**2 + e.gamma**2);
+                document.getElementById('angle-display').innerText = Math.round(tilt) + "°";
+                
+                if (tilt < 2) {
+                    osc.frequency.setTargetAtTime(1000, aCtx.currentTime, 0.05);
+                    gain.gain.setTargetAtTime(0.5, aCtx.currentTime, 0.05);
+                    document.getElementById('angle-display').style.color = "#0f0";
+                } else {
+                    osc.frequency.setTargetAtTime(200 + (tilt * 10), aCtx.currentTime, 0.05);
+                    gain.gain.setTargetAtTime(0.05, aCtx.currentTime, 0.05);
+                    document.getElementById('angle-display').style.color = "#f00";
+                }
+            }, true);
+        }
+
+        // --- MASSAGE ---
+        function toggleVibrate() {
+            vibrating = !vibrating;
+            if (vibrating && navigator.vibrate) {
+                navigator.vibrate([1000, 100, 1000]);
+                setInterval(() => { if(vibrating) navigator.vibrate(1000); }, 1100);
+            } else {
+                navigator.vibrate(0);
+                vibrating = false;
+            }
+        }
+
+        // --- SPEAKER CLEAN ---
+        function speakerClean() {
+            initAudio();
+            osc.frequency.setValueAtTime(165, aCtx.currentTime);
+            gain.gain.setValueAtTime(1, aCtx.currentTime);
+            let i = 0;
+            let timer = setInterval(() => {
+                navigator.vibrate(200);
+                i++;
+                if (i > 20) { clearInterval(timer); gain.gain.value = 0; }
+            }, 300);
+        }
+    </script>
+</body>
+</html>
